@@ -512,7 +512,9 @@ info "Installing project-local agents..."
 mkdir -p "$CONFIG_DIR/agents"
 
 COPIED=0
+UPDATED=0
 PRESERVED=0
+AGENT_DEFAULTS_DIR="$CONFIG_DIR/model-team-defaults/agents"
 
 for source_file in "$SOURCE_DIR"/.codex/agents/*.toml; do
 
@@ -520,27 +522,35 @@ for source_file in "$SOURCE_DIR"/.codex/agents/*.toml; do
 
   filename="$(basename "$source_file")"
   destination="$CONFIG_DIR/agents/$filename"
+  installed_default="$AGENT_DEFAULTS_DIR/$filename"
+  legacy_default="$SOURCE_DIR/scripts/legacy-agents/$filename"
 
-  if [[ -e "$destination" ]]; then
-
-    if cmp -s "$source_file" "$destination"; then
-      printf '  already current: %s\n' "$filename"
-    else
-      printf '  preserved existing: %s\n' "$filename"
-    fi
-
+  if [[ -L "$destination" || ( -e "$destination" && ! -f "$destination" ) ]]; then
+    printf '  skipped non-regular agent file: %s\n' "$filename"
     PRESERVED=$((PRESERVED + 1))
-
-  else
-
+    continue
+  elif [[ ! -e "$destination" ]]; then
     cp "$source_file" "$destination"
-
     printf '  installed: %s\n' "$filename"
-
     COPIED=$((COPIED + 1))
-
+  elif cmp -s "$source_file" "$destination"; then
+    printf '  already current: %s\n' "$filename"
+  elif cmp -s "$installed_default" "$destination" || cmp -s "$legacy_default" "$destination"; then
+    cp "$source_file" "$TMP_DIR/$filename"
+    mv "$TMP_DIR/$filename" "$destination"
+    printf '  updated default: %s\n' "$filename"
+    UPDATED=$((UPDATED + 1))
+  else
+    printf '  preserved customized file: %s\n' "$filename"
+    PRESERVED=$((PRESERVED + 1))
+    continue
   fi
 
+  if ! cmp -s "$source_file" "$installed_default"; then
+    mkdir -p "$AGENT_DEFAULTS_DIR"
+    cp "$source_file" "$TMP_DIR/$filename"
+    mv "$TMP_DIR/$filename" "$installed_default"
+  fi
 done
 
 # --------------------------------------------------
@@ -704,7 +714,8 @@ fi
 printf '\nCustomize model and reasoning settings in .codex/config.toml and .codex/agents/*.toml.\n'
 
 printf '\nAgents installed: %s\n' "$COPIED"
-printf 'Existing files preserved: %s\n' "$PRESERVED"
+printf 'Agent defaults updated: %s\n' "$UPDATED"
+printf 'Custom agent files preserved: %s\n' "$PRESERVED"
 
 printf '\nSaved configuration: %s\n' "$MODEL_TEAM_CONFIG"
 

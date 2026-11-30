@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "scripts" / "install_to_project.py"
 REPO_URL = "https://github.com/example/codex-model-team.git"
 PACKAGED_AGENTS = ROOT / "plugins/codex-model-team/skills/model-team/references/agents"
+LEGACY_AGENTS = ROOT / "scripts/legacy-agents"
 AGENT_DEFAULTS = {
     "complex-implementer": ("gpt-6.2-sol", "high"),
     "advisor": ("gpt-6.2-astra", "medium"),
@@ -39,15 +40,16 @@ class InstallerTests(unittest.TestCase):
                 self.assertEqual(settings["model_reasoning_effort"], effort)
                 self.assertEqual(agent, (PACKAGED_AGENTS / filename).read_text())
 
-    def run_shell_installer(self, project: Path) -> None:
+    def run_shell_installer(self, project: Path, source: Path = ROOT) -> str:
         result = subprocess.run(
             [str(ROOT / "install.sh"), "--target", str(project)],
-            env={**os.environ, "CODEX_MODEL_TEAM_SOURCE_DIR": str(ROOT)},
+            env={**os.environ, "CODEX_MODEL_TEAM_SOURCE_DIR": str(source)},
             check=False,
             capture_output=True,
             text=True,
         )
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        return result.stdout
 
     def test_installs_project_local_agents_marketplace_and_config(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -210,6 +212,31 @@ class InstallerTests(unittest.TestCase):
             )
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(path.read_bytes(), expected.replace("\n", "\r\n").encode())
+
+    @unittest.skipUnless(shutil.which("jq"), "shell installer needs jq to merge the marketplace")
+    def test_shell_upgrades_legacy_and_previously_installed_defaults(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            agent_dir = project / ".codex/agents"
+            shutil.copytree(LEGACY_AGENTS, agent_dir)
+
+            output = self.run_shell_installer(project)
+            self.assert_model_team_defaults(project)
+            self.assertIn("Agent defaults updated: 5", output)
+
+            source = Path(tmp) / "new-source"
+            new_agents = source / ".codex/agents"
+            shutil.copytree(ROOT / ".codex/agents", new_agents)
+            plugin = Path("plugins/codex-model-team/plugin.json")
+            (source / plugin).parent.mkdir(parents=True)
+            shutil.copy2(ROOT / plugin, source / plugin)
+            new_reviewer = new_agents / "reviewer.toml"
+            new_reviewer.write_text(new_reviewer.read_text().replace("gpt-6.2-sol", "gpt-6.1-sol"))
+
+            output = self.run_shell_installer(project, source)
+            self.assertEqual((agent_dir / "reviewer.toml").read_bytes(), new_reviewer.read_bytes())
+            self.assertIn("Agent defaults updated: 1", output)
+            self.assertIn("Agent defaults updated: 0", self.run_shell_installer(project, source))
 
     @unittest.skipUnless(shutil.which("jq"), "shell installer needs jq to merge the marketplace")
     def test_shell_reinstall_preserves_customizations_and_adds_missing_role(self) -> None:

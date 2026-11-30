@@ -67,7 +67,7 @@ model_reasoning_effort = "high"
 ```
 
 Open a new Codex session from the trusted project to use your changes.
-Reinstalling preserves existing choices. Choose a model and reasoning
+Reinstalling preserves customized agent files and main-session choices. Choose a model and reasoning
 level available in your Codex client and workspace.
 
 ## Agent Responsibilities
@@ -214,8 +214,10 @@ The installer copies these agent definitions into the target project.
 - curl
 - tar
 - Standard Unix utilities
+- `jq` when the project already has `.agents/plugins/marketplace.json`, including on reinstall
 
-The Bash installer runs without Python, Node.js, or Git.
+The Bash installer and `model-team` command run without Python, Node.js, or Git.
+The maintainer validation and test commands use Python 3.11 or newer.
 
 ### One-command installation
 
@@ -445,7 +447,7 @@ in the project-local Codex configuration.
 The installer is designed to preserve existing project configuration.
 
 - Existing root `AGENTS.md` content outside the managed section is preserved.
-- Existing agent files are not overwritten.
+- Agent files that match a previous Model Team default are upgraded. Customized agent files are preserved.
 - Existing main model settings are preserved.
 - Existing project-level Codex settings are preserved.
 - Existing marketplace plugins are retained when safe JSON merging is available.
@@ -494,17 +496,17 @@ in the project repository.
 ## Updating Model Team
 
 To retrieve the latest agent templates and workflow instructions,
-rerun the installer:
+make sure `jq` is available and rerun the installer from your project root.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zakaria5729/codex-model-team/main/install.sh | bash
 ```
 
-The installer adds the `model-team` command and any missing roles such as
-`complex-implementer`. It updates the managed section of `AGENTS.md` and
-keeps your existing model settings. To adopt the defaults for an existing
-role, use the [Model Team table](#model-team) and the
-[`set-model` command](#change-a-roles-model-or-reasoning-effort).
+The installer adds missing roles, refreshes the managed `AGENTS.md` section,
+and updates agent files that match a previous default. It records installed
+agent templates in `.codex/model-team-defaults/agents/` for future updates.
+For a customized role, use the [Model Team table](#model-team) and the
+[`set-model` command](#change-a-roles-model-or-reasoning-effort) to change its model.
 
 ---
 
@@ -515,7 +517,7 @@ To remove Model Team from a project:
 1. Remove the Model Team plugin configuration from `.codex/config.toml`.
 2. Remove the Model Team entry from `.agents/plugins/marketplace.json`.
 3. Remove the Model Team agent TOML files from `.codex/agents/`.
-4. Remove `.codex/model-team` and `.codex/model-team.env`.
+4. Remove `.codex/model-team`, `.codex/model-team.env`, and `.codex/model-team-defaults/`.
 5. Remove only the section between the Model Team markers from root `AGENTS.md`.
 
 Do not delete a marketplace file if it contains other plugins.
