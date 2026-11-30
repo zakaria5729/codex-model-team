@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 # Codex Model Team - project-local installer
 
@@ -357,6 +356,9 @@ Advisor should analyze and recommend, not implement.
 
 The main Codex session owns implementation.
 
+- Delegate difficult, bounded implementation work to `complex-implementer`
+  when useful. Give it clear file ownership and review its changes before
+  integration.
 - Follow existing project conventions.
 - Keep changes focused.
 - Avoid unnecessary refactoring.
@@ -387,6 +389,8 @@ Fix valid important findings and rerun relevant checks.
 
 ### Delegation rules
 
+- Select the named project agents so Codex loads their configured models
+  and reasoning efforts.
 - Do not spawn every agent for every task.
 - Handle trivial single-file tasks directly.
 - Use only the agents relevant to the task.
@@ -672,6 +676,11 @@ EOF
 
 mv "$TMP_DIR/model-team.env" "$MODEL_TEAM_CONFIG"
 
+COMMAND_FILE="$CONFIG_DIR/model-team"
+if [[ -f "$SOURCE_DIR/.codex/model-team" && ! -e "$COMMAND_FILE" && ! -L "$COMMAND_FILE" ]]; then
+  cp -p "$SOURCE_DIR/.codex/model-team" "$COMMAND_FILE"
+fi
+
 # --------------------------------------------------
 # Done
 # --------------------------------------------------
@@ -689,6 +698,10 @@ printf '  2. Start a new Codex session: codex\n'
 printf '  3. Trust the project if prompted.\n'
 printf '  4. Model Team workflow is configured in AGENTS.md.\n'
 printf '  5. Check: codex plugin marketplace list\n'
+if [[ -x "$COMMAND_FILE" ]]; then
+  printf '\nChange a model from the project root with ./.codex/model-team set-model ROLE MODEL\n'
+fi
+printf '\nCustomize model and reasoning settings in .codex/config.toml and .codex/agents/*.toml.\n'
 
 printf '\nAgents installed: %s\n' "$COPIED"
 printf 'Existing files preserved: %s\n' "$PRESERVED"

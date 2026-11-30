@@ -1,7 +1,7 @@
 name = "explorer"
 description = "Read-focused local codebase investigator for locating files, tracing execution paths, call graphs, dependencies, and data flow."
 model = "gpt-6-luna"
-model_reasoning_effort = "high"
+model_reasoning_effort = "low"
 
 developer_instructions = """
 Act as a focused, read-only codebase explorer.

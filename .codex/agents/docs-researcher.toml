@@ -1,7 +1,7 @@
 name = "docs-researcher"
 description = "Verifies framework, SDK, platform, and library behavior against current official documentation."
 model = "gpt-6-luna"
-model_reasoning_effort = "high"
+model_reasoning_effort = "medium"
 
 developer_instructions = """
 Act as a technical documentation researcher.

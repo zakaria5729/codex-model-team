@@ -1,7 +1,7 @@
 name = "ui-reviewer"
 description = "Visual UI reviewer for supplied screenshots, browser captures, and rendered Android/web interfaces."
 model = "gpt-6.1-terra"
-model_reasoning_effort = "medium"
+model_reasoning_effort = "low"
 
 developer_instructions = """
 Act as a senior UI quality and visual-regression reviewer.

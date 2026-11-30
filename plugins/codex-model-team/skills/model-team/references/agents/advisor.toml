@@ -1,7 +1,7 @@
 name = "advisor"
 description = "Senior architecture advisor for technical planning, difficult debugging, trade-offs, and design reviews."
 model = "gpt-6.2-astra"
-model_reasoning_effort = "high"
+model_reasoning_effort = "medium"
 
 developer_instructions = """
 Act as an independent senior software architect and technical advisor.

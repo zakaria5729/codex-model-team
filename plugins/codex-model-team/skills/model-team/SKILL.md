@@ -9,16 +9,19 @@ Use this workflow to divide substantial engineering work between the main Codex 
 
 ## Team and model routing
 
-| Responsibility | Agent | Intended model | Reasoning |
-|---|---|---|---|
-| Main implementation | Main Codex session / built-in `worker` | `gpt-6.2-sol` | `medium` by default; use `high` for broad refactors |
-| Architecture and planning | `advisor` | `gpt-6.2-astra` | `high` |
-| Local codebase exploration | `explorer` | `gpt-6-luna` | `high`; use `low` only for simple, bounded lookups when explicitly spawning with an override |
-| Independent code review | `reviewer` | `gpt-6.2-astra` | `high` |
-| Visual review | `ui-reviewer` | `gpt-6.1-terra` | `medium` |
-| Documentation verification | `docs-researcher` | `gpt-6-luna` | `high` |
+| Responsibility | Agent |
+|---|---|
+| Main implementation | Main Codex session |
+| Complex implementation | `complex-implementer` |
+| Architecture advisor | `advisor` |
+| Local project explorer | `explorer` |
+| Independent code reviewer | `reviewer` |
+| UI / screenshot reviewer | `ui-reviewer` |
+| Documentation researcher | `docs-researcher` |
 
-These are project defaults, not guarantees of account availability. If a configured model is unavailable in the current Codex client or account, tell the user which agent could not be started and suggest selecting an available model. Do not silently claim that a different model was used.
+The main session's project defaults are `model` and `model_reasoning_effort` in `.codex/config.toml`. Spawn agents by name so Codex loads those settings from their individual TOML files in `.codex/agents/`. If a configured model is unavailable, tell the user which agent could not start.
+
+If the user requests a persistent model or reasoning change, edit the requested settings in the corresponding project TOML file. Start a new Codex session to apply the change.
 
 ## Decide whether to use the team
 
@@ -59,16 +62,16 @@ Ask `advisor` to assess the requirement and exploration findings. Request:
 
 The advisor should not edit project files. Reconcile its recommendations with the actual requirements and codebase; do not accept advice blindly.
 
-### 3. Implement with the main session
+### 3. Implement and integrate
 
-The main session is the implementation owner and normally uses Sol at medium reasoning effort.
+The main session owns implementation and integration.
 
 - Follow existing project conventions and architecture.
 - Keep the diff focused; avoid unrelated refactoring.
 - Add or update tests for changed behavior.
 - Handle error paths and relevant edge cases.
 - Run targeted tests and validation.
-- For unusually difficult implementation work, consider switching the main session to Astra or explicitly spawning a suitable specialist if one is configured. Do not use Astra for routine edits by default.
+- For difficult debugging, refactors, or changes across components, delegate a bounded implementation task to `complex-implementer` when it helps. Assign clear file ownership and review and validate its changes before integration.
 
 ### 4. Review independently
 
@@ -116,9 +119,9 @@ When the user asks to install, initialize, or set up Codex Model Team in the cur
 
 1. Work only in the current project root. Do not edit `~/.codex/config.toml`, global agent folders, shell profiles, or other repositories.
 2. Check whether `.codex/agents/` and `.codex/config.toml` already exist. Preserve unrelated content and existing user choices.
-3. The packaged agent templates are in this skill's `references/agents/` directory: `advisor.toml`, `explorer.toml`, `reviewer.toml`, `ui-reviewer.toml`, and `docs-researcher.toml`.
+3. Use the six TOML templates in this skill's `references/agents/` directory.
 4. Create `.codex/agents/` if needed and copy each template there. If a destination file already exists, do not overwrite it. Show a diff or ask the user before replacing an existing Model Team agent.
-5. Do not force a primary model in `.codex/config.toml`. If no project-local model is configured and the user explicitly wants Model Team defaults, propose `gpt-6.2-sol` with `medium` reasoning before adding those settings. Otherwise preserve the project's current model and reasoning settings.
+5. Add `model = "gpt-6.2-sol"` and `model_reasoning_effort = "medium"` to the root of `.codex/config.toml` only where each setting is missing.
 6. Explain that custom agents become available in a new Codex session started from the trusted project root. Do not claim that the public plugin itself automatically registers custom agents.
 7. Verify the created TOML files and report exactly what changed.
 

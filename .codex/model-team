@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# Codex Model Team project command
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: ./.codex/model-team set-model ROLE MODEL [--reasoning LEVEL]
+
+Roles: main, complex-implementer, advisor, explorer, reviewer, ui-reviewer, docs-researcher
+Reasoning levels: none, minimal, low, medium, high, xhigh, max, ultra
+Omit --reasoning to keep the current effort.
+EOF
+}
+
+fail() {
+  printf 'model-team: %s\n' "$*" >&2
+  exit 1
+}
+
+case "$*" in
+  ""|-h|--help|"set-model -h"|"set-model --help")
+    usage
+    exit 0
+    ;;
+esac
+
+[[ "$1" == "set-model" && $# -ge 3 ]] || fail "Use set-model ROLE MODEL [--reasoning LEVEL]."
+role="$2"
+model="$3"
+shift 3
+
+case "$role" in
+  main) settings="config.toml" ;;
+  complex-implementer|advisor|explorer|reviewer|ui-reviewer|docs-researcher)
+    settings="agents/$role.toml"
+    ;;
+  *) fail "Unknown role $role. Use set-model --help to list roles." ;;
+esac
+
+[[ "$model" =~ ^[A-Za-z0-9][A-Za-z0-9._:/+-]*$ ]] || fail "Enter a valid model ID."
+
+reasoning=""
+if (($#)); then
+  [[ $# -eq 2 && "$1" == "--reasoning" ]] || fail "Use --reasoning LEVEL."
+  case "$2" in
+    none|minimal|low|medium|high|xhigh|max|ultra) reasoning="$2" ;;
+    *) fail "Unknown reasoning level $2. Use set-model --help to list levels." ;;
+  esac
+fi
+
+config_dir="$(dirname "$0")"
+[[ ! -L "$config_dir" ]] || fail "Use a project-local .codex directory."
+config_dir="$(cd "$config_dir" && pwd -P)"
+file="$config_dir/$settings"
+[[ ! -L "$file" ]] || fail "Use a regular TOML file for $settings."
+[[ "$role" == "main" || ! -L "$config_dir/agents" ]] || fail "Use a project-local agents directory."
+[[ -f "$file" ]] || fail "Install Model Team to create $settings, then retry."
+
+temp_dir="$(mktemp -d "$config_dir/.model-team.XXXXXX")"
+trap 'rm -rf "$temp_dir"' EXIT
+cp -p "$file" "$temp_dir/original"
+cp -p "$temp_dir/original" "$temp_dir/updated"
+
+final_newline=0
+if [[ -z "$(tail -c 1 "$temp_dir/original")" ]]; then
+  final_newline=1
+fi
+
+LC_ALL=C awk -v model="$model" -v reasoning="$reasoning" -v final_newline="$final_newline" '
+  function fail(message) {
+    print "model-team: " message > "/dev/stderr"
+    failed = 1
+    exit 1
+  }
+
+  function root_key(line,   key, delimiter) {
+    if (!match(line, /^[ \t]*([a-zA-Z0-9_-]+|"([^"\\]|\\.)*"|\047[^\047]*\047)[ \t]*=[ \t]*/))
+      return ""
+
+    value_start = RLENGTH + 1
+    key = substr(line, 1, RLENGTH)
+    sub(/^[ \t]*/, "", key)
+    sub(/[ \t]*=[ \t]*$/, "", key)
+
+    delimiter = substr(key, 1, 1)
+    if (delimiter == "\"" || delimiter == "\047")
+      key = substr(key, 2, length(key) - 2)
+
+    if (delimiter == "\"" && key ~ /\\[uU]/)
+      has_escaped_key = 1
+
+    return key
+  }
+
+  # Track strings and containers in the root so text and nested keys are left alone.
+  function scan(line, start,   col, char, triple) {
+    for (col = start; col <= length(line); col++) {
+      char = substr(line, col, 1)
+      if (quote != "") {
+        if (substr(quote, 1, 1) == "\"" && char == "\\") {
+          col++
+        } else if (substr(line, col, length(quote)) == quote) {
+          triple = length(quote) == 3
+          col += length(quote) - 1
+          if (triple && substr(line, col + 1, 1) == char)
+            col++
+          if (triple && substr(line, col + 1, 1) == char)
+            col++
+          quote = ""
+          if (pending != "")
+            return col
+        }
+        continue
+      }
+      if (char == "#")
+        break
+      if (char == "\"" || char == "\047") {
+        quote = char
+        if (substr(line, col, 3) == char char char) {
+          quote = char char char
+          col += 2
+        }
+      } else if (char == "[" || char == "{") {
+        depth++
+      } else if (char == "]" || char == "}") {
+        depth--
+      }
+    }
+    return 0
+  }
+
+  BEGIN {
+    values["model"] = model
+    if (reasoning != "")
+      values["model_reasoning_effort"] = reasoning
+  }
+
+  {
+    lines[NR] = $0
+    if (in_table) next
+
+    line = $0
+    carriage = sub(/\r$/, "", line) ? "\r" : ""
+    if (NR == 1)
+      first_carriage = carriage
+
+    start = 1
+    if (quote == "" && depth == 0) {
+      if (line ~ /^[ \t]*\[/) {
+        in_table = 1
+        next
+      }
+      key = root_key(line)
+      if (key in values) {
+        if (seen[key]++)
+          fail("Duplicate top-level " key " setting.")
+        pending = key
+        start = value_start
+        setting_line = NR
+        prefix = substr(line, 1, start - 1)
+        if (substr(line, start, 1) !~ /["\047]/)
+          fail("Expected a TOML string for " key ".")
+      }
+    }
+
+    value_end = scan(line, start)
+    if (pending != "" && value_end > 0) {
+      suffix = substr(line, value_end + 1)
+      if (suffix !~ /^[ \t]*(#.*)?$/)
+        fail("Unexpected text after the " pending " setting.")
+      for (i = setting_line; i < NR; i++)
+        delete lines[i]
+      lines[NR] = prefix "\"" values[pending] "\"" suffix carriage
+      pending = ""
+    }
+  }
+
+  END {
+    if (failed) exit 1
+    if (quote != "" || depth != 0)
+      fail("Check for an incomplete TOML string or container.")
+    if (has_escaped_key && (!seen["model"] || (reasoning != "" && !seen["model_reasoning_effort"])))
+      fail("Cannot safely add a setting to a TOML file with escaped root keys.")
+
+    if (!seen["model"])
+      printf "model = \"%s\"%s\n", model, first_carriage
+    if (reasoning != "" && !seen["model_reasoning_effort"])
+      printf "model_reasoning_effort = \"%s\"%s\n", reasoning, first_carriage
+    for (i = 1; i <= NR; i++) {
+      if (i in lines)
+        printf "%s%s", lines[i], (i < NR || final_newline ? "\n" : "")
+    }
+  }
+' "$temp_dir/original" > "$temp_dir/updated"
+
+[[ ! -L "$file" ]] && cmp -s "$temp_dir/original" "$file" ||
+  fail "$settings changed during the update. Retry the command."
+
+if ! cmp -s "$temp_dir/original" "$temp_dir/updated"; then
+  mv -f "$temp_dir/updated" "$file"
+fi
+
+printf 'Saved %s for %s in %s.\n' "$model" "$role" "$settings"
+printf 'Start a new Codex session to use the updated settings.\n'

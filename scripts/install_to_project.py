@@ -293,6 +293,9 @@ def main() -> int:
         copied, skipped = copy_agents(source_root, target)
         marketplace_name = update_marketplace(target, args.repo_url, args.ref)
         config_changes = update_project_config(target, marketplace_name, args)
+        command = target / ".codex/model-team"
+        if not command.exists() and not command.is_symlink():
+            shutil.copy2(source_root / ".codex/model-team", command)
 
         print("Codex Model Team project installation complete.\n")
         print(f"Target:      {target}")
@@ -310,6 +313,7 @@ def main() -> int:
         print("\nNext: open Codex from this project, trust it, and check:")
         print("  codex plugin marketplace list")
         print("Then ask Codex to use the Model Team skill.")
+        print("To change a model, run ./.codex/model-team set-model ROLE MODEL from the project root.")
         print("\nNote: Codex maintains its plugin package cache under the user Codex directory;")
         print("the marketplace declaration, enablement, and custom agents are project-scoped.")
         return 0

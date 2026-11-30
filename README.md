@@ -16,11 +16,12 @@ automatically follow the Model Team workflow for non-trivial engineering tasks.
 
 - Project-local Codex configuration
 - Specialized custom agents
+- Terminal command to change the model and reasoning effort for any role
 - Reusable Model Team workflow skill
 - Automatic project-level workflow instructions through AGENTS.md
 - GitHub-based plugin marketplace
 - One-command installation
-- No Python, Node.js, or Git required on the target machine
+- Bash installer and model command with no Python, Node.js, or Git dependency
 - Existing AGENTS.md content is preserved outside the managed section
 - Existing project configuration is preserved where supported
 - Custom GitHub repository owner support
@@ -28,26 +29,54 @@ automatically follow the Model Team workflow for non-trivial engineering tasks.
 
 ## Model Team
 
-| Role | Model | Reasoning |
-|---|---|---|
-| Main implementation | GPT-6.2 Sol | Medium |
-| Complex implementation | GPT-6.2 Astra | High |
-| Architecture advisor | GPT-6.2 Astra | High |
-| Local project explorer | GPT-6 Luna | High |
-| Independent code reviewer | GPT-6.2 Astra | High |
-| UI / screenshot reviewer | GPT-6.1 Terra | Medium |
-| Documentation researcher | GPT-6 Luna | High |
+| Role | Default model | Default reasoning | Project settings file |
+|---|---|---|---|
+| Main implementation | GPT-6.2 Sol | Medium | `.codex/config.toml` |
+| Complex implementation | GPT-6.2 Sol | High | `.codex/agents/complex-implementer.toml` |
+| Architecture advisor | GPT-6.2 Astra | Medium | `.codex/agents/advisor.toml` |
+| Local project explorer | GPT-6 Luna | Low | `.codex/agents/explorer.toml` |
+| Independent code reviewer | GPT-6.2 Sol | Medium | `.codex/agents/reviewer.toml` |
+| UI / screenshot reviewer | GPT-6.1 Terra | Low | `.codex/agents/ui-reviewer.toml` |
+| Documentation researcher | GPT-6 Luna | Medium | `.codex/agents/docs-researcher.toml` |
 
-Model availability and supported reasoning levels depend on the Codex
-client, account, and workspace configuration.
+### Change a role's model or reasoning effort
 
-These are recommended configurations, not guaranteed model availability.
+Run `./.codex/model-team set-model ROLE MODEL [--reasoning LEVEL]` from
+the root of a project with Model Team installed. Use `main` for the main
+Codex session or the agent's name for a specialist.
+
+```bash
+./.codex/model-team set-model main gpt-6.2-astra
+./.codex/model-team set-model reviewer gpt-6.2-astra --reasoning high
+```
+
+The command saves the settings in your project. Omit `--reasoning` to keep
+the role's current effort. Start a new Codex session to apply the change. Run
+`./.codex/model-team set-model --help` to list the role names.
+If the command is missing, follow [Updating Model Team](#updating-model-team).
+
+### Edit the settings files directly
+
+In your project, edit the top-level `model` and `model_reasoning_effort`
+in the file listed for that role. To raise the reviewer's reasoning effort
+to High, use these values in `.codex/agents/reviewer.toml`.
+
+```toml
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
+```
+
+Open a new Codex session from the trusted project to use your changes.
+Reinstalling preserves existing choices. Choose a model and reasoning
+level available in your Codex client and workspace.
 
 ## Agent Responsibilities
 
 ### 1. Implementation
 
-The main Codex session implements requested features and fixes bugs.
+The main Codex session implements requested features and fixes bugs. It can
+delegate difficult, bounded work to `complex-implementer` and integrates
+and validates the resulting changes.
 
 Responsibilities:
 
@@ -137,8 +166,10 @@ codex-model-team/
 │
 ├── .codex/
 │   ├── config.toml
+│   ├── model-team
 │   └── agents/
 │       ├── advisor.toml
+│       ├── complex-implementer.toml
 │       ├── explorer.toml
 │       ├── reviewer.toml
 │       ├── ui-reviewer.toml
@@ -184,7 +215,7 @@ The installer copies these agent definitions into the target project.
 - tar
 - Standard Unix utilities
 
-No Python, Node.js, or Git is required on the target machine.
+The Bash installer runs without Python, Node.js, or Git.
 
 ### One-command installation
 
@@ -226,13 +257,12 @@ git clone https://github.com/zakaria5729/codex-model-team.git
 
 cd codex-model-team
 
-chmod +x install.sh
-
-./install.sh
+CODEX_MODEL_TEAM_SOURCE_DIR="$PWD" ./install.sh --target /path/to/your/project
 ```
 
-Run the installer from the target project directory
-if you want to install into the current project.
+This copies the agent templates and `model-team` command from your checkout.
+The target project's marketplace entry points to the selected GitHub
+repository and branch.
 
 ---
 
@@ -252,7 +282,7 @@ The instructions tell Codex to:
 1. Understand the task and inspect the project.
 2. Use `explorer` for non-trivial codebase investigation.
 3. Use `advisor` for architecture and technical decisions.
-4. Implement changes through the main Codex session.
+4. Implement through the main Codex session and use `complex-implementer` for difficult, bounded implementation tasks when useful.
 5. Use `reviewer` for independent review after meaningful changes.
 6. Use `ui-reviewer` when visual inspection is relevant.
 7. Use `docs-researcher` when external documentation is needed.
@@ -266,6 +296,7 @@ Not every task needs every agent.
 |---|---|
 | Simple typo or small change | Main Codex session |
 | Multi-file feature | Explorer → Implementation → Reviewer |
+| Complex implementation | Explorer → Advisor if needed → Complex Implementer → Main session integrates → Reviewer |
 | Architecture change | Explorer → Advisor → Implementation → Reviewer |
 | Production bug investigation | Explorer → Advisor → Implementation → Reviewer |
 | UI redesign | Explorer → Implementation → UI Reviewer |
@@ -391,9 +422,11 @@ your-project/
 │
 ├── .codex/
 │   ├── config.toml
+│   ├── model-team
 │   ├── model-team.env
 │   └── agents/
 │       ├── advisor.toml
+│       ├── complex-implementer.toml
 │       ├── explorer.toml
 │       ├── reviewer.toml
 │       ├── ui-reviewer.toml
@@ -440,6 +473,7 @@ Commit these project-local files:
 AGENTS.md
 .codex/config.toml
 .codex/agents/
+.codex/model-team
 .codex/model-team.env
 .agents/plugins/marketplace.json
 ```
@@ -466,13 +500,11 @@ rerun the installer:
 curl -fsSL https://raw.githubusercontent.com/zakaria5729/codex-model-team/main/install.sh | bash
 ```
 
-Important:
-
-Existing agent files are intentionally preserved.
-If the repository contains updated agent templates, review and merge
-those changes into existing project files when necessary.
-
-The managed section of `AGENTS.md` is updated automatically.
+The installer adds the `model-team` command and any missing roles such as
+`complex-implementer`. It updates the managed section of `AGENTS.md` and
+keeps your existing model settings. To adopt the defaults for an existing
+role, use the [Model Team table](#model-team) and the
+[`set-model` command](#change-a-roles-model-or-reasoning-effort).
 
 ---
 
@@ -483,7 +515,7 @@ To remove Model Team from a project:
 1. Remove the Model Team plugin configuration from `.codex/config.toml`.
 2. Remove the Model Team entry from `.agents/plugins/marketplace.json`.
 3. Remove the Model Team agent TOML files from `.codex/agents/`.
-4. Remove `.codex/model-team.env`.
+4. Remove `.codex/model-team` and `.codex/model-team.env`.
 5. Remove only the section between the Model Team markers from root `AGENTS.md`.
 
 Do not delete a marketplace file if it contains other plugins.
@@ -504,8 +536,8 @@ python3 scripts/validate_repository.py
 python3 -m unittest discover -s tests -v
 ```
 
-Python is only needed for maintainer validation,
-not for end-user installation.
+The Bash installer and the `model-team` command use Bash and standard
+Unix tools. The maintainer test suite uses Python 3.11 or newer.
 
 ---
 

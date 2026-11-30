@@ -1,7 +1,7 @@
 name = "reviewer"
 description = "Independent code reviewer focused on correctness, regressions, security, concurrency, performance, and test gaps."
-model = "gpt-6.2-astra"
-model_reasoning_effort = "high"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
 
 developer_instructions = """
 Act as an independent senior engineer reviewing the current change set.
