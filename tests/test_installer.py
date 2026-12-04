@@ -17,7 +17,7 @@ PACKAGED_AGENTS = ROOT / "plugins/codex-model-team/skills/model-team/references/
 LEGACY_AGENTS = ROOT / "scripts/legacy-agents"
 AGENT_DEFAULTS = {
     "complex-implementer": ("gpt-6.2-sol", "high"),
-    "advisor": ("gpt-6.2-astra", "medium"),
+    "advisor": ("gpt-6.2-sol", "high"),
     "explorer": ("gpt-6-luna", "low"),
     "reviewer": ("gpt-6.2-sol", "medium"),
     "ui-reviewer": ("gpt-6.1-terra", "low"),

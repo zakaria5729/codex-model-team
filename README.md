@@ -33,7 +33,7 @@ automatically follow the Model Team workflow for non-trivial engineering tasks.
 |---|---|---|---|
 | Main implementation | GPT-6.2 Sol | Medium | `.codex/config.toml` |
 | Complex implementation | GPT-6.2 Sol | High | `.codex/agents/complex-implementer.toml` |
-| Architecture advisor | GPT-6.2 Astra | Medium | `.codex/agents/advisor.toml` |
+| Architecture advisor | GPT-6.2 Sol | High | `.codex/agents/advisor.toml` |
 | Local project explorer | GPT-6 Luna | Low | `.codex/agents/explorer.toml` |
 | Independent code reviewer | GPT-6.2 Sol | Medium | `.codex/agents/reviewer.toml` |
 | UI / screenshot reviewer | GPT-6.1 Terra | Low | `.codex/agents/ui-reviewer.toml` |
